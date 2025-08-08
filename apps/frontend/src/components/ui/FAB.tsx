@@ -6,6 +6,7 @@ interface FABAction {
   icon: ReactNode;
   onClick: () => void;
   color?: string;
+  disabled?: boolean;
 }
 
 interface FABProps {
@@ -61,17 +62,24 @@ export function FAB({
               style={{ animationDelay: `${index * 50}ms` }}
             >
               {action.label && (
-                <span className="bg-gray-800 text-white text-sm px-3 py-1 rounded-lg whitespace-nowrap">
+                <span className={`${
+                  action.disabled ? 'bg-gray-600' : 'bg-gray-800'
+                } text-white text-sm px-3 py-1 rounded-lg whitespace-nowrap`}>
                   {action.label}
                 </span>
               )}
               <button
                 onClick={() => {
-                  action.onClick();
-                  setIsExpanded(false);
+                  if (!action.disabled) {
+                    action.onClick();
+                    setIsExpanded(false);
+                  }
                 }}
-                className={`w-12 h-12 rounded-full shadow-lg flex items-center justify-center transition-all hover:scale-110 ${
-                  action.color || 'bg-gray-600 hover:bg-gray-700 text-white'
+                disabled={action.disabled}
+                className={`w-12 h-12 rounded-full shadow-lg flex items-center justify-center transition-all ${
+                  action.disabled 
+                    ? 'bg-gray-400 cursor-not-allowed opacity-50'
+                    : `hover:scale-110 ${action.color || 'bg-gray-600 hover:bg-gray-700 text-white'}`
                 }`}
               >
                 {action.icon}

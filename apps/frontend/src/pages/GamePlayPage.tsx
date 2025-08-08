@@ -10,6 +10,7 @@ import { WireConnectGame } from '../components/missions/WireConnectGame';
 import { CardSwipeGame } from '../components/missions/CardSwipeGame';
 import { NumberPadGame } from '../components/missions/NumberPadGame';
 import { PatternMatchGame } from '../components/missions/PatternMatchGame';
+import { VotingPanel } from '../components/game/VotingPanel';
 import {
   GamePlayer,
   PlayerRole,
@@ -48,6 +49,8 @@ export function GamePlayPage({
   const [currentLocation, setCurrentLocation] = useState('카페테리아');
   const [moveCooldown, setMoveCooldown] = useState(0);
   const [lastMoveTime, setLastMoveTime] = useState(0);
+  const [isVoting, setIsVoting] = useState(false);
+  const [emergencyCount, setEmergencyCount] = useState(1); // 긴급회의 가능 횟수
   
   // UI 상태
   const [inputMessage, setInputMessage] = useState('');
@@ -57,7 +60,6 @@ export function GamePlayPage({
   const [showKillModal, setShowKillModal] = useState(false);
   const [showSabotageModal, setShowSabotageModal] = useState(false);
   const [selectedMission, setSelectedMission] = useState<Mission | null>(null);
-  const [isFabExpanded, setIsFabExpanded] = useState(false);
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -68,7 +70,13 @@ export function GamePlayPage({
     // 타이머 시작
     const timer = setInterval(() => {
       setTurnTime(prev => {
-        if (prev <= 0) return 90;
+        if (prev <= 0) {
+          // 턴 종료시 자동 투표 시작
+          if (!isVoting) {
+            startVoting('timeout');
+          }
+          return 90;
+        }
         return prev - 1;
       });
       
@@ -93,13 +101,14 @@ export function GamePlayPage({
       { id: '5', userId: 'user5', nickname: '관찰자', role: PlayerRole.CITIZEN, status: PlayerStatus.DEAD, isReady: true, avatarColor: 'bg-gray-500', currentLocation: '보안실' },
     ]);
 
-    // 더미 미션
+    // 더미 미션 - 각 장소에 특정 미션 타입 배치
     setMissions([
-      { id: '1', title: '배선 수리', description: '끊어진 배선을 연결하세요', location: '전기실', status: MissionStatus.COMPLETED },
-      { id: '2', title: '쓰레기 비우기', description: '쓰레기를 우주로 배출하세요', location: '카페테리아', status: MissionStatus.IN_PROGRESS, progress: 50, maxProgress: 100 },
-      { id: '3', title: '엔진 연료 주입', description: '엔진에 연료를 주입하세요', location: '상부 엔진', status: MissionStatus.NOT_STARTED },
-      { id: '4', title: '의료 스캔', description: '의료 스캔을 받으세요', location: '의무실', status: MissionStatus.NOT_STARTED },
-      { id: '5', title: '산소 필터 청소', description: '산소 필터를 청소하세요', location: 'O2', status: MissionStatus.NOT_STARTED },
+      { id: '1', title: '배선 수리', description: '끊어진 배선을 연결하세요', location: '전기실', status: MissionStatus.NOT_STARTED },
+      { id: '2', title: '카드 스캔', description: '신분증을 스캔하세요', location: '카페테리아', status: MissionStatus.NOT_STARTED },
+      { id: '3', title: '엔진 코드 입력', description: '엔진 시동 코드를 입력하세요', location: '상부 엔진', status: MissionStatus.NOT_STARTED },
+      { id: '4', title: '의료 스캔', description: '생체 패턴을 스캔하세요', location: '의무실', status: MissionStatus.NOT_STARTED },
+      { id: '5', title: '산소 밸브 조정', description: '산소 밸브를 올바른 순서로 조정하세요', location: 'O2', status: MissionStatus.NOT_STARTED },
+      { id: '6', title: '보안 코드 확인', description: '보안 코드를 기억하고 입력하세요', location: '보안실', status: MissionStatus.NOT_STARTED },
     ]);
 
     // 더미 장소
@@ -206,14 +215,16 @@ export function GamePlayPage({
     switch (missionTitle) {
       case '배선 수리':
         return <WireConnectGame onComplete={handleCompleteMission} />;
-      case '쓰레기 비우기':
+      case '카드 스캔':
         return <CardSwipeGame onComplete={handleCompleteMission} />;
-      case '엔진 연료 주입':
+      case '엔진 코드 입력':
         return <NumberPadGame onComplete={handleCompleteMission} />;
       case '의료 스캔':
         return <PatternMatchGame onComplete={handleCompleteMission} />;
-      case '산소 필터 청소':
-        return <CardSwipeGame onComplete={handleCompleteMission} />;
+      case '산소 밸브 조정':
+        return <WireConnectGame onComplete={handleCompleteMission} />;
+      case '보안 코드 확인':
+        return <NumberPadGame onComplete={handleCompleteMission} />;
       default:
         return <CardSwipeGame onComplete={handleCompleteMission} />;
     }
@@ -254,6 +265,43 @@ export function GamePlayPage({
     setShowSabotageModal(false);
   };
 
+  const startVoting = (reason: 'emergency' | 'body' | 'timeout') => {
+    setIsVoting(true);
+    
+    const reasonText = reason === 'emergency' 
+      ? '긴급 회의가 소집되었습니다!' 
+      : reason === 'body'
+      ? '시체가 발견되었습니다!'
+      : '시간이 초과되어 투표를 시작합니다!';
+    
+    const voteMessage: ChatMessage = {
+      id: Date.now().toString(),
+      userId: 'system',
+      nickname: 'System',
+      content: `🚨 ${reasonText}`,
+      type: 'game_event',
+      timestamp: new Date(),
+    };
+    setMessages(prev => [...prev, voteMessage]);
+  };
+
+  const handleVote = (targetId: string | null) => {
+    console.log('Voted for:', targetId);
+    // TODO: Socket.IO로 투표 전송
+  };
+
+  const handleVotingEnd = () => {
+    setIsVoting(false);
+    setTurnTime(90); // 턴 타이머 리셋
+  };
+
+  const handleEmergencyMeeting = () => {
+    if (emergencyCount > 0 && !isVoting) {
+      setEmergencyCount(prev => prev - 1);
+      startVoting('emergency');
+    }
+  };
+
   const getLocationColor = (location: Location) => {
     if (location.name === currentLocation) return 'bg-primary-500 text-white';
     if (location.players.length > 0) return 'bg-gray-200 dark:bg-gray-600';
@@ -271,12 +319,20 @@ export function GamePlayPage({
   };
 
   const fabActions = [
-    { icon: '🗺️', label: '지도', onClick: () => setShowMapModal(true) },
-    { icon: '📋', label: '미션', onClick: () => setShowMissionList(true) },
+    { id: 'map', icon: <span className="text-2xl">🗺️</span>, label: '지도', onClick: () => setShowMapModal(true) },
+    { id: 'mission', icon: <span className="text-2xl">📋</span>, label: '미션', onClick: () => setShowMissionList(true) },
     ...(playerRole === PlayerRole.IMPOSTOR ? [
-      { icon: '🔪', label: '킬', onClick: () => setShowKillModal(true) },
-      { icon: '💣', label: '사보타주', onClick: () => setShowSabotageModal(true) },
-    ] : []),
+      { id: 'kill', icon: <span className="text-2xl">🔪</span>, label: '킬', onClick: () => setShowKillModal(true) },
+      { id: 'sabotage', icon: <span className="text-2xl">💣</span>, label: '사보타주', onClick: () => setShowSabotageModal(true) },
+    ] : [
+      { 
+        id: 'emergency', 
+        icon: <span className="text-2xl">🚨</span>, 
+        label: `긴급회의 (${emergencyCount})`, 
+        onClick: handleEmergencyMeeting,
+        disabled: emergencyCount === 0 || isVoting 
+      },
+    ]),
   ];
 
   return (
@@ -363,12 +419,28 @@ export function GamePlayPage({
         </div>
 
         {/* FAB */}
-        <FAB
-          actions={fabActions}
-          isExpanded={isFabExpanded}
-          onToggle={() => setIsFabExpanded(!isFabExpanded)}
-        />
+        {!isVoting && (
+          <FAB
+            actions={fabActions}
+            position="bottom-right"
+            expandable={true}
+          />
+        )}
       </div>
+
+      {/* 투표 패널 */}
+      <VotingPanel
+        isOpen={isVoting}
+        players={players.map(p => ({
+          ...p,
+          userId: p.nickname === currentUser ? 'current' : p.userId
+        }))}
+        currentUserId="current"
+        onVote={handleVote}
+        onClose={handleVotingEnd}
+        onSendMessage={handleSendMessage}
+        messages={messages.filter(m => m.type === 'user')}
+      />
 
       {/* 지도 모달 */}
       <Modal
@@ -466,6 +538,13 @@ export function GamePlayPage({
                       )}
                     </div>
                   ))}
+                {missions.filter(m => m.location === currentLocation && m.status !== MissionStatus.COMPLETED).length === 0 && (
+                  <p className="text-center text-gray-500 dark:text-gray-400 py-2">
+                    {missions.some(m => m.location === currentLocation && m.status === MissionStatus.COMPLETED)
+                      ? '이 위치의 모든 미션을 완료했습니다!'
+                      : '이 위치에는 미션이 없습니다.'}
+                  </p>
+                )}
               </div>
             </div>
           )}
