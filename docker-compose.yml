@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: chatmongus-postgres
+    restart: always
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: chatmongus
+      POSTGRES_PASSWORD: chatmongus123
+      POSTGRES_DB: chatmongus_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - chatmongus-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: chatmongus-redis
+    restart: always
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    networks:
+      - chatmongus-network
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: chatmongus-pgadmin
+    restart: always
+    ports:
+      - "5050:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@chatmongus.com
+      PGADMIN_DEFAULT_PASSWORD: admin123
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    networks:
+      - chatmongus-network
+    depends_on:
+      - postgres
+
+volumes:
+  postgres_data:
+  redis_data:
+  pgadmin_data:
+
+networks:
+  chatmongus-network:
+    driver: bridge
