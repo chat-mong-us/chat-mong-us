@@ -1,40 +1,94 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import { ThemeProvider } from './providers/ThemeProvider'
+import { IntroPage } from './pages/IntroPage'
+import { RoomListPage } from './pages/RoomListPage'
+import { GameRoomPage } from './pages/GameRoomPage'
+import { GamePlayPage } from './pages/GamePlayPage'
+import { dummyRooms } from './data/dummyData'
+import { PlayerRole, RoomStatus } from './types/game.types'
 
 function App() {
-  const [count, setCount] = useState(0)
-  const [message, setMessage] = useState('')
+  const [currentUser, setCurrentUser] = useState<string | null>(null)
+  const [currentRoomId, setCurrentRoomId] = useState<string | null>(null)
+  const [isGameStarted, setIsGameStarted] = useState(false)
+  const [playerRole, setPlayerRole] = useState<PlayerRole>(PlayerRole.CITIZEN)
 
-  useEffect(() => {
-    fetch('/api/hello')
-      .then(res => res.json())
-      .then(data => setMessage(data.message))
-      .catch(err => console.error('Failed to fetch:', err))
-  }, [])
+  const handleEnterGame = (nickname: string) => {
+    setCurrentUser(nickname)
+    // TODO: 실제로는 여기서 서버에 연결
+    console.log('User entered:', nickname)
+  }
+
+  const handleJoinRoom = (roomId: string) => {
+    setCurrentRoomId(roomId)
+    // TODO: 실제로는 여기서 Socket.IO로 방 참가
+    console.log('Joining room:', roomId)
+  }
+
+  const handleLeaveRoom = () => {
+    setCurrentRoomId(null)
+    setIsGameStarted(false)
+    // TODO: Socket.IO로 방 나가기 처리
+  }
+
+  const handleLogout = () => {
+    setCurrentUser(null)
+    setCurrentRoomId(null)
+    setIsGameStarted(false)
+    // TODO: 서버와의 연결 해제
+  }
+
+  // 게임 시작 시뮬레이션 (개발용)
+  const simulateGameStart = () => {
+    setIsGameStarted(true)
+    // 랜덤하게 역할 배정 (30% 확률로 임포스터)
+    setPlayerRole(Math.random() < 0.3 ? PlayerRole.IMPOSTOR : PlayerRole.CITIZEN)
+  }
+
+  // 현재 방 정보 가져오기 (더미 데이터에서)
+  const getCurrentRoom = () => {
+    return dummyRooms.find(room => room.id === currentRoomId) || dummyRooms[0];
+  }
 
   return (
-    <div className="min-h-screen bg-gray-100 flex items-center justify-center">
-      <div className="bg-white rounded-lg shadow-lg p-8 max-w-md w-full">
-        <h1 className="text-3xl font-bold text-center text-gray-800 mb-6">
-          Claude Test Project
-        </h1>
-        <div className="space-y-4">
+    <ThemeProvider>
+      {!currentUser ? (
+        <IntroPage onEnter={handleEnterGame} />
+      ) : !currentRoomId ? (
+        <RoomListPage 
+          currentUser={currentUser}
+          onJoinRoom={handleJoinRoom}
+          onLogout={handleLogout}
+        />
+      ) : !isGameStarted ? (
+        <div>
+          <GameRoomPage
+            roomId={currentRoomId}
+            roomTitle={getCurrentRoom().title}
+            inviteCode={getCurrentRoom().inviteCode}
+            currentUser={currentUser}
+            isHost={getCurrentRoom().hostNickname === currentUser}
+            onLeaveRoom={handleLeaveRoom}
+          />
+          {/* 개발용 게임 시작 버튼 */}
           <button
-            onClick={() => setCount((count) => count + 1)}
-            className="w-full bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg transition duration-200"
+            onClick={simulateGameStart}
+            className="fixed bottom-4 left-4 px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg shadow-lg z-50"
           >
-            count is {count}
+            [개발] 게임 시작
           </button>
-          <p className="text-gray-600 text-center">
-            Edit <code className="bg-gray-100 px-2 py-1 rounded">src/App.tsx</code> and save to test HMR
-          </p>
-          {message && (
-            <p className="text-green-600 text-center font-medium">
-              Message from backend: {message}
-            </p>
-          )}
         </div>
-      </div>
-    </div>
+      ) : (
+        <GamePlayPage
+          roomId={currentRoomId}
+          roomTitle={getCurrentRoom().title}
+          inviteCode={getCurrentRoom().inviteCode}
+          currentUser={currentUser}
+          playerRole={playerRole}
+          onLeaveRoom={handleLeaveRoom}
+        />
+      )}
+    </ThemeProvider>
   )
 }
 
