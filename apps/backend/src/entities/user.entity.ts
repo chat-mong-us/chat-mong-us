@@ -10,6 +10,7 @@ import {
 } from 'typeorm';
 import { Room } from './room.entity';
 import { ChatMessage } from './chat-message.entity';
+import { GamePlayer } from './game-player.entity';
 
 @Entity('users')
 export class User {
@@ -39,6 +40,10 @@ export class User {
 
   @OneToMany(() => ChatMessage, (message) => message.user)
   messages: ChatMessage[];
+
+  // 게임 참여 기록
+  @OneToMany(() => GamePlayer, (gamePlayer) => gamePlayer.user)
+  gameParticipations: GamePlayer[];
 
   @CreateDateColumn()
   createdAt: Date;
